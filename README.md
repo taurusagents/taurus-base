@@ -63,7 +63,7 @@ Taurus expects inside the sidecar:
 
 - Node.js 24
 - Python 3
-- `@anthropic-ai/claude-code@2.1.296`
+- `@anthropic-ai/claude-code@2.1.345`
 - patched source build of `openai/codex` `rust-v0.163.0` (the Taurus fork — see [Codex fork patch](#codex-fork-patch))
 - `@modelcontextprotocol/sdk@1.29.0`
 - version manifest at `/usr/local/lib/taurus-subscription/runtime-versions.json`
@@ -115,38 +115,41 @@ same moment.
   long as the park lasts; from 2.1.212 the CLI backgrounds such a call after two
   minutes unless that variable turns the behaviour off. Same shape of problem as
   the attachment switch — nothing observable at runtime says whether the
-  variable was honoured — with the added edge that the variable was written down
-  while the pin was 2.1.207, which predates the feature entirely, so it has
-  never been read against a binary that has it. Get this wrong and, because
-  every container is recreated in one window, every parked tool call in the
-  fleet breaks simultaneously.
+  variable was honoured. The earlier 2.1.296 verification does not establish
+  what a replacement binary does. Get this wrong and, because every container
+  is recreated in one window, every parked tool call in the fleet breaks
+  simultaneously.
 
 Both canaries carry that re-run requirement in their own headers too. The last
 two prerequisites have no such home, which is why they are written down here.
 
-Both environment-variable prerequisites were statically re-verified against the
-shipping 2.1.296 binary on 2026-10-17; the binary was read, not executed. The
-`CLAUDE_CODE_DISABLE_ATTACHMENTS` gate still closes the sole `@path` file-read
-pipeline. Its reach is wider than that name suggests — it also suppresses
-several other CLI-authored prompt additions — while a floor remains: the
-disabled branch still emits environment, model/permission-mode and
-output-style/language attachments. Since
-2.1.290, repository and local `settings.json` files can no longer override this
-variable, so the environment value supplied by the sidecar cannot be defeated
-from the working tree.
+Switch verification status for 2.1.345 (2026-12-18): static inspection of the
+Linux x64 ELF finds `CLAUDE_CODE_DISABLE_ATTACHMENTS`,
+`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`, and `isMcpCallMovableWithoutTimer`.
+The executable contains native-compiled application code rather than the
+readable JavaScript used for the previous verification. Presence of these
+names is not proof of the control flow that consumes them.
 
-The same reading established for the first time against a binary containing the
-feature that `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` means never background: an
-explicit zero is preserved instead of falling through to the 120-second default,
-and closes both the timed route and a new timer-less route. That second guarantee
-depends on a `> 0` term inside `isMcpCallMovableWithoutTimer`, so it remains a
-load-bearing point for every future reading. The binary also has a separate
-print-mode escalation that can interrupt a parked call after a specially shaped
-stdin user frame; Taurus's frames carry neither field that arms it. That frame
-shape is pinned and its behavioral staging backstop is tracked in the
-`taurus-agents` repository as issue #722.
+The [environment-variable reference](https://code.claude.com/docs/en/env-vars)
+still documents that `CLAUDE_CODE_DISABLE_ATTACHMENTS=1` leaves `@` mentions
+as plain text and is ignored in project/local settings. It still documents
+`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` as disabling automatic backgrounding,
+with an unset default of 120000 ms. Neither switch was found to have disappeared,
+but their implementation has NOT been fully re-verified on this executable.
 
-Neither session canary has been run against 2.1.296. The session-repair canary
+The earlier static reading additionally established that the attachment switch
+closed the sole file-read pipeline while leaving environment,
+model/permission-mode and output-style/language attachments enabled; that zero
+survived the MCP explicit-value parser and closed both timed and timer-less
+background routes (the latter through a `> 0` term in
+`isMcpCallMovableWithoutTimer`); and that a separate print-mode escalation could
+be armed only by stdin user fields Taurus does not send. Those implementation
+claims remain historical evidence, NOT new guarantees for 2.1.345. Re-reading
+the consumer control flow and exercising the parked-call behavior are still
+required before rollout; a string match or an assignment-only application test
+cannot certify either invariant.
+
+Neither session canary has been run against 2.1.345 as part of this update. The session-repair canary
 has one known-failing row in its prior baseline: as of the 2026-09-07 run for
 the 2.1.207 → 2.1.260 bump, `snapshot 2b: path-resume tip mirror survives a
 trailing system child on the live branch` fails — and a baseline run of the same

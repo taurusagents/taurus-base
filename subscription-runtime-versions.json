@@ -1,5 +1,5 @@
 {
-  "claudeCode": "2.1.296",
+  "claudeCode": "2.1.345",
   "codex": "0.163.0",
   "codexSourceRef": "openai/codex@83086188ae0614bd882818ff1aa23f3194962012",
   "codexVariant": "0.163.0+taurus.local-compaction.5",
